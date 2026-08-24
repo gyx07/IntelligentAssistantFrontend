@@ -5,6 +5,7 @@ import {
   CaretDown,
   EnvelopeSimple,
   Eye,
+  Funnel,
   IdentificationBadge,
   MagnifyingGlass,
   MapPin,
@@ -25,10 +26,13 @@ import {
 } from '@radix-ui/themes'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '../../components/common/PageHeader'
+import { SectionHeader } from '../../components/common/SectionHeader'
+import { ConfirmActionDialog } from '../../components/common/ConfirmActionDialog'
 import { EmptyState, InlineError, ListSkeleton } from '../../components/common/States'
 import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
 import { api, ApiError } from '../../lib/api'
+import { submitFormOnEnter } from '../../lib/formKeyboard'
 import type {
   User,
   UserDetail,
@@ -40,7 +44,7 @@ import type {
 const PAGE_SIZE = 20
 type RoleFilter = 'all' | UserRole
 type CreateAccountForm = {
-  username: string
+  displayName: string
   email: string
   realName: string
   password: string
@@ -49,7 +53,7 @@ type CreateAccountForm = {
 }
 
 const EMPTY_CREATE_FORM: CreateAccountForm = {
-  username: '',
+  displayName: '',
   email: '',
   realName: '',
   password: '',
@@ -108,11 +112,16 @@ export function UsersPage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [createConfirmOpen, setCreateConfirmOpen] = useState(false)
   const [createForm, setCreateForm] = useState<CreateAccountForm>(EMPTY_CREATE_FORM)
   const [createError, setCreateError] = useState('')
   const [roleTarget, setRoleTarget] = useState<User | null>(null)
   const [nextRole, setNextRole] = useState<Exclude<UserRole, 'super_admin'>>('user')
   const [roleError, setRoleError] = useState('')
+  const [statusTarget, setStatusTarget] = useState<{
+    user: User
+    nextStatus: UserStatus
+  } | null>(null)
 
   const users = useQuery({
     queryKey: ['users', page, status, role, keyword, registeredFrom, registeredTo],
@@ -136,9 +145,10 @@ export function UsersPage() {
       api.patch<User>(`/admin/users/${id}/status`, { status: nextStatus }),
     onSuccess: (nextUser) => {
       setError('')
+      setStatusTarget(null)
       showToast({
         title: nextUser.status === 'active' ? '用户已启用' : '用户已禁用',
-        description: `${nextUser.real_name || nextUser.username} 的账号状态已更新`,
+        description: `${nextUser.real_name || nextUser.display_name} 的账号状态已更新`,
       })
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['user-detail', nextUser.id] })
@@ -147,7 +157,7 @@ export function UsersPage() {
   })
   const createAccount = useMutation({
     mutationFn: (payload: {
-      username: string
+      display_name?: string
       email: string
       real_name?: string
       password: string
@@ -155,12 +165,13 @@ export function UsersPage() {
     }) => api.post<User>('/admin/users', payload),
     onSuccess: (createdUser) => {
       setCreateError('')
+      setCreateConfirmOpen(false)
       setCreateOpen(false)
       setCreateForm(EMPTY_CREATE_FORM)
       setPage(1)
       showToast({
         title: `${roleLabel(createdUser.role)}创建成功`,
-        description: `${createdUser.real_name || createdUser.username} 现在可以使用新账号登录`,
+        description: `${createdUser.real_name || createdUser.display_name} 现在可以使用新账号登录`,
       })
       queryClient.invalidateQueries({ queryKey: ['users'] })
     },
@@ -178,7 +189,7 @@ export function UsersPage() {
       setRoleTarget(null)
       showToast({
         title: '角色修改成功',
-        description: `${nextUser.real_name || nextUser.username} 现在是${roleLabel(nextUser.role)}，需要重新登录`,
+        description: `${nextUser.real_name || nextUser.display_name} 现在是${roleLabel(nextUser.role)}，需要重新登录`,
       })
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['user-detail', nextUser.id] })
@@ -227,8 +238,13 @@ export function UsersPage() {
       setCreateError('两次输入的密码不一致')
       return
     }
+    setCreateError('')
+    setCreateConfirmOpen(true)
+  }
+
+  function confirmCreateAccount() {
     createAccount.mutate({
-      username: createForm.username.trim(),
+      display_name: createForm.displayName.trim() || undefined,
       email: createForm.email.trim(),
       real_name: createForm.realName.trim() || undefined,
       password: createForm.password,
@@ -240,6 +256,7 @@ export function UsersPage() {
     if (createAccount.isPending) return
     setCreateOpen(open)
     if (!open) {
+      setCreateConfirmOpen(false)
       setCreateError('')
       setCreateForm(EMPTY_CREATE_FORM)
     }
@@ -264,6 +281,7 @@ export function UsersPage() {
   return (
     <div className="page-container users-page">
       <PageHeader
+        eyebrow="ACCESS CONTROL"
         title="用户管理"
         description="查询注册用户、创建账号、查看个人资料并管理账号访问状态。"
         action={(
@@ -273,11 +291,15 @@ export function UsersPage() {
         )}
       />
 
-      <form className="user-filter-panel" onSubmit={applySearch}>
+      <form className="user-filter-panel" onSubmit={applySearch} onKeyDown={submitFormOnEnter}>
+        <div className="user-filter-intro">
+          <span><Funnel weight="duotone" /></span>
+          <div><strong>筛选账号</strong><small>组合条件可以更快定位用户</small></div>
+        </div>
         <label className="field-block user-search-field">
           <span>用户搜索</span>
           <TextField.Root
-            placeholder="姓名、用户名或邮箱"
+            placeholder="姓名、用户名、邮箱或手机号"
             value={keywordDraft}
             onChange={(event) => setKeywordDraft(event.target.value)}
           >
@@ -334,10 +356,12 @@ export function UsersPage() {
       {error && <InlineError message={error} />}
       {users.isError && <InlineError message="用户列表加载失败，请稍后重试。" />}
       <section className="content-section user-section">
-        <div className="section-heading">
-          <div><h2>用户列表</h2><p>搜索和筛选会应用到全部用户</p></div>
-          <span>共 {users.data?.total ?? 0} 位用户</span>
-        </div>
+        <SectionHeader
+          icon={<UsersThree weight="duotone" />}
+          title="用户列表"
+          description="搜索和筛选会应用到全部用户"
+          meta={`共 ${users.data?.total ?? 0} 位用户`}
+        />
         {users.isLoading ? <ListSkeleton rows={6} /> : (users.data?.users.length ?? 0) === 0 ? (
           <EmptyState
             icon={<UsersThree weight="duotone" />}
@@ -361,11 +385,11 @@ export function UsersPage() {
 
                   return (
                     <tr key={user.id}>
-                      <td><div className="user-cell"><Avatar src={user.avatar_url || undefined} fallback={(user.real_name || user.username).slice(0, 2)} radius="full" /><div><strong>{user.real_name || user.username}</strong><span>{user.email}<br />@{user.username}</span></div></div></td>
-                      <td><RoleBadge role={user.role} /></td>
-                      <td><Badge color={user.status === 'active' ? 'green' : 'red'} variant="soft">{user.status === 'active' ? '正常' : '已禁用'}</Badge></td>
-                      <td className="muted-text">{displayDate(user.created_at)}</td>
-                      <td className="table-action">
+                      <td data-label="用户"><div className="user-cell"><Avatar src={user.avatar_url || undefined} fallback={(user.real_name || user.display_name).slice(0, 2)} radius="full" /><div><strong>{user.real_name || user.display_name}</strong><span>{user.email || user.phone}<br />{user.display_name}</span></div></div></td>
+                      <td data-label="角色"><RoleBadge role={user.role} /></td>
+                      <td data-label="状态"><Badge color={user.status === 'active' ? 'green' : 'red'} variant="soft">{user.status === 'active' ? '正常' : '已禁用'}</Badge></td>
+                      <td data-label="注册时间" className="muted-text">{displayDate(user.created_at)}</td>
+                      <td data-label="操作" className="table-action">
                         <div className="table-action-group">
                           <Button size="1" variant="ghost" color="gray" onClick={() => setSelectedUserId(user.id)}>
                             <Eye /> 查看资料
@@ -379,7 +403,7 @@ export function UsersPage() {
                                   variant="soft"
                                   color="gray"
                                   loading={statusPending}
-                                  aria-label={`管理${user.real_name || user.username}`}
+                                  aria-label={`管理${user.real_name || user.display_name}`}
                                 >
                                   管理 <CaretDown />
                                 </Button>
@@ -398,10 +422,13 @@ export function UsersPage() {
                                 {canUpdateStatus && (
                                   <DropdownMenu.Item
                                     color={user.status === 'active' ? 'red' : 'green'}
-                                    onSelect={() => updateStatus.mutate({
-                                      id: user.id,
-                                      nextStatus: user.status === 'active' ? 'blocked' : 'active',
-                                    })}
+                                    onSelect={() => {
+                                      setError('')
+                                      setStatusTarget({
+                                        user,
+                                        nextStatus: user.status === 'active' ? 'blocked' : 'active',
+                                      })
+                                    }}
                                   >
                                     {user.status === 'active' ? <UserMinus /> : <UserPlus />}
                                     {user.status === 'active' ? '禁用账号' : '启用账号'}
@@ -432,18 +459,17 @@ export function UsersPage() {
           <Dialog.Description>
             创建后账号立即生效，请通过安全方式将初始密码交给使用者。
           </Dialog.Description>
-          <form className="user-create-form" onSubmit={submitCreateAccount}>
+          <form className="user-create-form" onSubmit={submitCreateAccount} onKeyDown={submitFormOnEnter}>
             <div className="user-create-grid">
               <label className="field-block">
-                <span>用户名</span>
+                <span>用户名 <small>选填</small></span>
                 <TextField.Root
-                  required
                   minLength={1}
                   maxLength={50}
                   autoComplete="off"
-                  placeholder="用于登录，例如 zhangsan"
-                  value={createForm.username}
-                  onChange={(event) => updateCreateField('username', event.target.value)}
+                  placeholder="留空自动生成知序用户名"
+                  value={createForm.displayName}
+                  onChange={(event) => updateCreateField('displayName', event.target.value)}
                 />
               </label>
               <label className="field-block">
@@ -528,20 +554,46 @@ export function UsersPage() {
                 </Button>
               </Dialog.Close>
               <Button type="submit" loading={createAccount.isPending}>
-                <UserPlus />创建{roleLabel(createForm.role)}
+                <UserPlus />继续确认
               </Button>
             </div>
           </form>
         </Dialog.Content>
       </Dialog.Root>
 
+      <ConfirmActionDialog
+        open={createConfirmOpen}
+        title="确认创建账号？"
+        description="创建后账号将立即生效，请确认身份信息和权限设置无误。"
+        confirmLabel={`确认创建${roleLabel(createForm.role)}`}
+        loading={createAccount.isPending}
+        onOpenChange={setCreateConfirmOpen}
+        onConfirm={confirmCreateAccount}
+      >
+        <div className="confirm-action-summary">
+          <div><span>用户名</span><strong>{createForm.displayName.trim() || '系统自动生成'}</strong></div>
+          <div><span>邮箱</span><strong>{createForm.email.trim()}</strong></div>
+          <div><span>账号角色</span><strong>{roleLabel(createForm.role)}</strong></div>
+          {createError && <InlineError message={createError} />}
+        </div>
+      </ConfirmActionDialog>
+
       <Dialog.Root open={Boolean(roleTarget)} onOpenChange={changeRoleDialog}>
         <Dialog.Content className="user-role-dialog" maxWidth="500px">
           <Dialog.Title>修改账号角色</Dialog.Title>
           <Dialog.Description>
-            调整 {roleTarget?.real_name || roleTarget?.username} 的系统权限。
+            调整 {roleTarget?.real_name || roleTarget?.display_name} 的系统权限。
           </Dialog.Description>
-          <div className="user-role-form">
+          <form
+            className="user-role-form"
+            onKeyDown={submitFormOnEnter}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (roleTarget && roleTarget.role !== nextRole) {
+                updateRole.mutate({ id: roleTarget.id, role: nextRole })
+              }
+            }}
+          >
             <label className="field-block">
               <span>账号角色</span>
               <Select.Root
@@ -571,17 +623,40 @@ export function UsersPage() {
                 </Button>
               </Dialog.Close>
               <Button
-                type="button"
+                type="submit"
                 loading={updateRole.isPending}
                 disabled={!roleTarget || roleTarget.role === nextRole}
-                onClick={() => roleTarget && updateRole.mutate({ id: roleTarget.id, role: nextRole })}
               >
                 <ShieldCheck />确认修改
               </Button>
             </div>
-          </div>
+          </form>
         </Dialog.Content>
       </Dialog.Root>
+
+      <ConfirmActionDialog
+        open={Boolean(statusTarget)}
+        title={statusTarget?.nextStatus === 'blocked' ? '确认禁用账号？' : '确认启用账号？'}
+        description={statusTarget?.nextStatus === 'blocked'
+          ? '禁用后该用户将无法继续登录，现有访问权限也会失效。'
+          : '启用后该用户将重新获得系统登录权限。'}
+        confirmLabel={statusTarget?.nextStatus === 'blocked' ? '确认禁用' : '确认启用'}
+        destructive={statusTarget?.nextStatus === 'blocked'}
+        loading={updateStatus.isPending}
+        onOpenChange={(open) => { if (!open) setStatusTarget(null) }}
+        onConfirm={() => statusTarget && updateStatus.mutate({
+          id: statusTarget.user.id,
+          nextStatus: statusTarget.nextStatus,
+        })}
+      >
+        {statusTarget && (
+          <div className="confirm-action-summary">
+            <div><span>用户</span><strong>{statusTarget.user.real_name || statusTarget.user.display_name}</strong></div>
+            <div><span>登录账号</span><strong>{statusTarget.user.email || statusTarget.user.phone}</strong></div>
+            {error && <InlineError message={error} />}
+          </div>
+        )}
+      </ConfirmActionDialog>
 
       <Dialog.Root open={Boolean(selectedUserId)} onOpenChange={(open) => { if (!open) setSelectedUserId(null) }}>
         <Dialog.Content className="user-detail-dialog" maxWidth="680px">
@@ -592,10 +667,10 @@ export function UsersPage() {
           ) : detail && (
             <div className="user-detail-content">
               <div className="user-detail-identity">
-                <Avatar size="6" radius="full" src={detail.avatar_url || undefined} fallback={(detail.real_name || detail.username).slice(0, 2)} />
+                <Avatar size="6" radius="full" src={detail.avatar_url || undefined} fallback={(detail.real_name || detail.display_name).slice(0, 2)} />
                 <div>
-                  <h3>{detail.real_name || detail.username}</h3>
-                  <p>@{detail.username}</p>
+                  <h3>{detail.real_name || detail.display_name}</h3>
+                  <p>{detail.display_name}</p>
                   <div>
                     {detail.role === 'user' ? (
                       <Badge color="gray" variant="soft">
@@ -610,9 +685,9 @@ export function UsersPage() {
               </div>
 
               <dl className="user-detail-grid">
-                <div><dt><EnvelopeSimple />邮箱</dt><dd>{detail.email}</dd></div>
+                <div><dt><EnvelopeSimple />邮箱</dt><dd>{profileValue(detail.email)}</dd></div>
                 <div><dt><CalendarBlank />注册时间</dt><dd>{displayDate(detail.created_at)}</dd></div>
-                <div><dt><Phone />手机号</dt><dd>{profileValue(detail.profile?.phone)}</dd></div>
+                <div><dt><Phone />手机号</dt><dd>{profileValue(detail.phone)}</dd></div>
                 <div><dt><IdentificationBadge />性别</dt><dd>{profileValue(detail.profile?.gender)}</dd></div>
                 <div><dt><CalendarBlank />生日</dt><dd>{detail.profile?.birthday ? displayDate(detail.profile.birthday) : '未填写'}</dd></div>
                 <div><dt><Buildings />公司</dt><dd>{profileValue(detail.profile?.company)}</dd></div>

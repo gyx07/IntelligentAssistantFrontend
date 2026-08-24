@@ -20,8 +20,8 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const { theme, setTheme } = useTheme()
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
-  const initials = (user?.real_name || user?.username || '知').slice(0, 2)
-  const displayName = user?.real_name || user?.username || '当前用户'
+  const initials = (user?.real_name || user?.display_name || '知').slice(0, 2)
+  const displayName = user?.real_name || user?.display_name || '当前用户'
   const roleLabel = user?.role === 'super_admin'
     ? '超级管理员'
     : user?.role === 'admin' ? '管理员' : '普通用户'
@@ -75,7 +75,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
             />
             <div>
               <strong>{displayName}</strong>
-              <span>{user?.email}</span>
+              <span>{user?.email || user?.phone}</span>
             </div>
           </div>
           <DropdownMenu.Separator />
@@ -113,7 +113,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         <AlertDialog.Content maxWidth="420px">
           <AlertDialog.Title>确定退出登录？</AlertDialog.Title>
           <AlertDialog.Description>
-            退出后需要重新输入账号和密码才能访问工作台。
+            退出后需要重新验证登录账号才能访问工作台。
           </AlertDialog.Description>
           <div className="dialog-actions">
             <AlertDialog.Cancel>

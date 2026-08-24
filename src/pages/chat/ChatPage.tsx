@@ -16,6 +16,7 @@ import {
   List,
   Plus,
   Quotes,
+  ShieldCheck,
   Square,
 } from '@phosphor-icons/react'
 import { Button, IconButton, TextArea } from '@radix-ui/themes'
@@ -26,7 +27,7 @@ import { ApprovalCard } from '../../components/chat/ApprovalCard'
 import { MessageBubble } from '../../components/chat/MessageBubble'
 import { ModelSelector } from '../../components/chat/ModelSelector'
 import { SourcePanel } from '../../components/chat/SourcePanel'
-import { InlineError, ListSkeleton } from '../../components/common/States'
+import { ChatMessageSkeleton, InlineError } from '../../components/common/States'
 import { ResizeHandle, usePersistentPanelWidth } from '../../components/common/ResizeHandle'
 import { api, ApiError } from '../../lib/api'
 import { createClientId } from '../../lib/clientId'
@@ -567,7 +568,11 @@ export function ChatPage() {
             >
               <List weight="bold" />
             </IconButton>
-            <div><span>知识问答</span><h1>{currentTitle}</h1></div>
+            <div className="chat-header-copy">
+              <span>知识问答</span>
+              <h1>{currentTitle}</h1>
+              <small className="chat-trust-state"><ShieldCheck weight="duotone" />企业知识隔离已启用</small>
+            </div>
           </div>
           <Button
             aria-label="新对话"
@@ -580,7 +585,7 @@ export function ChatPage() {
         </header>
         <div className="message-scroll" ref={scrollRef}>
           {messages.isLoading && selectedId ? (
-            <ListSkeleton rows={4} />
+            <ChatMessageSkeleton />
           ) : localMessages.length === 0 ? (
             <div className="chat-empty">
               <div className="chat-empty-icon"><ChatsCircle weight="duotone" /></div>
@@ -589,6 +594,11 @@ export function ChatPage() {
               <p className="chat-empty-description">
                 优先检索已入库资料；没有匹配内容时，会明确标注通用模型回答。
               </p>
+              <div className="chat-empty-capabilities" aria-label="问答能力">
+                <span>来源可追溯</span>
+                <span>项目操作需审批</span>
+                <span>支持连续对话</span>
+              </div>
               <div className="starter-questions" aria-label="推荐问题">
                 {starterQuestions.map(({ icon: Icon, label, question }) => (
                   <button type="button" key={label} onClick={() => setDraft(question)}>

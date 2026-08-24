@@ -39,7 +39,7 @@ function currentThemeState(): UserThemeState {
   if (isThemePreference(stored)) {
     return { storageKey, theme: stored }
   }
-  return { storageKey, theme: 'system' }
+  return { storageKey, theme: 'light' }
 }
 
 function sameThemeState(current: UserThemeState, next: UserThemeState) {

@@ -3,8 +3,11 @@ export type UserRole = 'user' | 'admin' | 'super_admin'
 
 export interface User {
   id: string
-  username: string
-  email: string
+  display_name: string
+  email: string | null
+  phone: string | null
+  email_verified_at: string | null
+  phone_verified_at: string | null
   real_name: string | null
   avatar_url: string | null
   status: UserStatus
@@ -16,7 +19,6 @@ export interface User {
 
 export interface UserProfile {
   user_id: string
-  phone: string | null
   gender: string | null
   birthday: string | null
   company: string | null
@@ -63,6 +65,12 @@ export interface TokenResponse {
   user: User
 }
 
+export interface VerificationCodeResponse {
+  message: string
+  expires_in: number
+  retry_after: number
+}
+
 export interface UserListResponse {
   users: User[]
   total: number
@@ -91,6 +99,35 @@ export interface KnowledgeDocument {
   error_message: string | null
   created_at: string
   updated_at: string
+}
+
+export type KnowledgePreviewKind = 'pdf' | 'image' | 'parsed' | 'text' | 'unsupported'
+
+export interface KnowledgeDocumentDetail {
+  id: string
+  filename: string
+  file_type: string
+  status: DocumentStatus
+  chunk_count: number
+  file_size: number
+  preview_kind: KnowledgePreviewKind
+  error_message: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface KnowledgePreviewChunk {
+  chunk_index: number
+  content: string
+  metadata: Record<string, unknown>
+}
+
+export interface KnowledgeDocumentPreview {
+  document_id: string
+  page: number
+  page_size: number
+  total: number
+  items: KnowledgePreviewChunk[]
 }
 
 export interface KnowledgeOverview {

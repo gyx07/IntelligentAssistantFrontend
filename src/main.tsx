@@ -24,10 +24,10 @@ function DesignSystem({ children }: { children: React.ReactNode }) {
   return (
     <Theme
       appearance={resolvedTheme}
-      accentColor="jade"
-      grayColor="sage"
+      accentColor="violet"
+      grayColor="slate"
       radius="large"
-      scaling="95%"
+      scaling="100%"
     >
       {children}
     </Theme>

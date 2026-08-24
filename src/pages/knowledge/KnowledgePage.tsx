@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowClockwise,
+  BookOpenText,
   CloudArrowUp,
+  DownloadSimple,
   File,
   FileDoc,
   FilePdf,
@@ -21,8 +23,12 @@ import {
 } from '@radix-ui/themes'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '../../components/common/PageHeader'
+import { SectionHeader } from '../../components/common/SectionHeader'
 import { EmptyState, InlineError, ListSkeleton } from '../../components/common/States'
+import { KnowledgeDocumentDrawer } from '../../components/knowledge/KnowledgeDocumentDrawer'
 import { api, ApiError } from '../../lib/api'
+import { submitFormOnEnter } from '../../lib/formKeyboard'
+import { downloadKnowledgeFile } from '../../lib/knowledgeFiles'
 import type {
   BatchUploadResponse,
   KnowledgeDocument,
@@ -100,6 +106,8 @@ export function KnowledgePage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState<string | null>(null)
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null)
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([])
   const [completedPage, setCompletedPage] = useState(1)
@@ -203,7 +211,10 @@ export function KnowledgePage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => api.delete<void>(`/knowledge/documents/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] }),
+    onSuccess: (_result, id) => {
+      if (selectedDocumentId === id) setSelectedDocumentId(null)
+      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] })
+    },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : '删除文档失败'),
   })
 
@@ -319,11 +330,38 @@ export function KnowledgePage() {
     setCompletedPage(1)
   }
 
+  async function handleDocumentDownload(document: KnowledgeDocument) {
+    setDownloadingDocumentId(document.id)
+    setError('')
+    try {
+      await downloadKnowledgeFile(document.id, document.filename)
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : '文件下载失败')
+    } finally {
+      setDownloadingDocumentId(null)
+    }
+  }
+
   function renderDocument(document: KnowledgeDocument) {
     const status = statusCopy[document.status]
     const showActions = document.status !== 'indexing'
+    const canPreview = document.status === 'completed'
     return (
-      <div className={`document-row${document.status === 'indexing' ? ' processing' : ''}`} key={document.id}>
+      <div
+        className={`document-row${document.status === 'indexing' ? ' processing' : ''}${canPreview ? ' is-previewable' : ''}`}
+        key={document.id}
+        role={canPreview ? 'button' : undefined}
+        tabIndex={canPreview ? 0 : undefined}
+        aria-label={canPreview ? `查看 ${document.filename} 详情` : undefined}
+        onClick={canPreview ? () => setSelectedDocumentId(document.id) : undefined}
+        onKeyDown={canPreview ? (event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            setSelectedDocumentId(document.id)
+          }
+        } : undefined}
+      >
         <div className="document-icon"><DocumentIcon type={document.file_type} /></div>
         <div className="document-name">
           <strong>{document.filename}</strong>
@@ -336,7 +374,19 @@ export function KnowledgePage() {
         </div>
         <Badge color={status.color} variant="soft">{status.label}</Badge>
         {showActions && (
-          <div className="row-actions">
+          <div className="row-actions" onClick={(event) => event.stopPropagation()}>
+            {canPreview && (
+              <IconButton
+                variant="ghost"
+                color="gray"
+                aria-label={`下载 ${document.filename}`}
+                title="下载原文件"
+                loading={downloadingDocumentId === document.id}
+                onClick={() => handleDocumentDownload(document)}
+              >
+                <DownloadSimple />
+              </IconButton>
+            )}
             <IconButton
               variant="ghost"
               color="gray"
@@ -388,6 +438,7 @@ export function KnowledgePage() {
   return (
     <div className="page-container">
       <PageHeader
+        eyebrow="KNOWLEDGE OPERATIONS"
         title="知识库"
         description="管理共享资料，查看解析状态，并验证向量检索结果。"
         action={<Button onClick={() => fileInput.current?.click()}><CloudArrowUp /> 上传文档</Button>}
@@ -417,8 +468,8 @@ export function KnowledgePage() {
 
       <Tabs.Root defaultValue="documents" className="workspace-tabs">
         <Tabs.List>
-          <Tabs.Trigger value="documents">文档管理</Tabs.Trigger>
-          <Tabs.Trigger value="search">检索测试</Tabs.Trigger>
+          <Tabs.Trigger value="documents"><BookOpenText />文档管理</Tabs.Trigger>
+          <Tabs.Trigger value="search"><MagnifyingGlass />检索测试</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="documents">
           <div
@@ -440,9 +491,11 @@ export function KnowledgePage() {
           </div>
 
           <section className="content-section processing-section">
-            <div className="section-heading">
-              <div><h2>正在入库</h2><p>上传、解析、文本切分和向量写入状态</p></div>
-            </div>
+            <SectionHeader
+              icon={<ArrowClockwise />}
+              title="正在入库"
+              description="上传、解析、文本切分和向量写入状态"
+            />
             {upload.isPending
             || visiblePendingUploads.length > 0
             || queueOnlyIngestionJobs.length > 0
@@ -482,11 +535,13 @@ export function KnowledgePage() {
           </section>
 
           <section className="content-section">
-            <div className="section-heading">
-              <div><h2>已入库文档</h2><p>这些文档已经可以用于知识问答和检索</p></div>
-              <span>{documentFilterActive ? `找到 ${completedDocuments.length} 份` : `${completedDocuments.length} 份可检索`}</span>
-            </div>
-            <form className="document-filter-bar" onSubmit={handleDocumentFilter}>
+            <SectionHeader
+              icon={<BookOpenText />}
+              title="已入库文档"
+              description="这些文档已经可以用于知识问答和检索"
+              meta={documentFilterActive ? `找到 ${completedDocuments.length} 份` : `${completedDocuments.length} 份可检索`}
+            />
+            <form className="document-filter-bar" onSubmit={handleDocumentFilter} onKeyDown={submitFormOnEnter}>
               <TextField.Root
                 className="document-filter-search"
                 value={documentNameInput}
@@ -560,7 +615,7 @@ export function KnowledgePage() {
         </Tabs.Content>
         <Tabs.Content value="search">
           <section className="search-workbench">
-            <form onSubmit={handleSearch}>
+            <form onSubmit={handleSearch} onKeyDown={submitFormOnEnter}>
               <label className="field-block search-query"><span>检索问题</span><TextField.Root name="query" size="3" required placeholder="输入一段要检索的内容"><TextField.Slot><MagnifyingGlass /></TextField.Slot></TextField.Root></label>
               <label className="field-block"><span>返回数量</span><TextField.Root name="top_k" type="number" defaultValue="5" min="1" max="50" /></label>
               <label className="field-block"><span>最低相关度</span><TextField.Root name="min_score" type="number" defaultValue="0.2" min="-1" max="1" step="0.05" /></label>
@@ -585,6 +640,12 @@ export function KnowledgePage() {
           </section>
         </Tabs.Content>
       </Tabs.Root>
+      <KnowledgeDocumentDrawer
+        documentId={selectedDocumentId}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDocumentId(null)
+        }}
+      />
     </div>
   )
 }

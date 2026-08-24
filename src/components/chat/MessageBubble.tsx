@@ -142,6 +142,10 @@ export function MessageBubble({
       ? '正在生成图片'
       : usesGeneralKnowledge ? '正在生成通用回答' : '正在查阅知识库'
     : stopped ? '本次回答已停止生成。' : '回答生成失败'
+  const showThinking = assistant
+    && message.status === 'generating'
+    && !visibleContent
+    && !message.assets.some((asset) => asset.status === 'generating')
 
   return (
     <article className={`message-row ${assistant ? 'assistant' : 'user'}`}>
@@ -159,20 +163,28 @@ export function MessageBubble({
             </div>
           </div>
         )}
-        <div className={`message-text${['generating', 'waiting_approval'].includes(message.status) ? ' generating' : ''}`}>
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            skipHtml
-            components={{
-              a: ({ children, href }) => (
-                <a href={href} target="_blank" rel="noreferrer">{children}</a>
-              ),
-              pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
-            }}
-          >
-            {visibleContent || fallback}
-          </ReactMarkdown>
-        </div>
+        {showThinking ? (
+          <div className="ai-thinking" role="status" aria-live="polite">
+            <span className="ai-thinking-mark"><Brain weight="duotone" /></span>
+            <span>正在分析问题与相关资料</span>
+            <i /><i /><i />
+          </div>
+        ) : (
+          <div className={`message-text${['generating', 'waiting_approval'].includes(message.status) ? ' generating' : ''}`}>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              skipHtml
+              components={{
+                a: ({ children, href }) => (
+                  <a href={href} target="_blank" rel="noreferrer">{children}</a>
+                ),
+                pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+              }}
+            >
+              {visibleContent || fallback}
+            </ReactMarkdown>
+          </div>
+        )}
         {message.assets.length > 0 && (
           <div className="generated-image-list" aria-label="生成图片">
             {message.assets.map((asset) => (

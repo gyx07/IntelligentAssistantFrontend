@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Quotes, ShieldCheck, Sparkle } from '@phosphor-icons/react'
 import { Brand } from '../../components/common/Brand'
 
 export function AuthLayout({
@@ -16,10 +17,17 @@ export function AuthLayout({
     <main className="auth-page">
       <section className="auth-story" aria-label="产品介绍">
         <Brand />
-        <div className="auth-thesis">
-          <span className="auth-kicker">Knowledge, ordered.</span>
-          <h1>知识有出处，<br />回答有依据。</h1>
-          <p>把散落的文档整理成可以追问、可以核验的个人知识空间。</p>
+        <div className="auth-story-center">
+          <div className="auth-thesis">
+            <span className="auth-kicker">Knowledge, ordered.</span>
+            <h1>知识有出处，<br />回答有依据。</h1>
+            <p>把散落的文档整理成可以追问、可以核验的企业知识空间。</p>
+          </div>
+          <div className="auth-proof-grid" aria-label="产品能力">
+            <div><Quotes weight="duotone" /><span><strong>引用可核验</strong><small>回答连接到原始资料</small></span></div>
+            <div><ShieldCheck weight="duotone" /><span><strong>权限可控制</strong><small>敏感操作经过确认</small></span></div>
+            <div><Sparkle weight="duotone" /><span><strong>任务可协作</strong><small>问答与项目资料联动</small></span></div>
+          </div>
         </div>
         <div className="source-rhythm" aria-hidden="true">
           <span>DOC</span><i /><span>VECTOR</span><i /><span>ANSWER</span>
@@ -39,4 +47,3 @@ export function AuthLayout({
     </main>
   )
 }
-

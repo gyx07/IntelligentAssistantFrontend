@@ -10,15 +10,28 @@ import {
 import { api, tokenStore } from '../lib/api'
 import type { TokenResponse, User } from '../types/api'
 
-interface LoginPayload {
+interface PasswordLoginPayload {
   identifier: string
   password: string
 }
 
-interface RegisterPayload {
-  username: string
+interface PhoneCodeLoginPayload {
+  phone: string
+  phone_code: string
+}
+
+interface EmailRegisterPayload {
+  display_name?: string
   email: string
   email_code: string
+  password: string
+  real_name?: string
+}
+
+interface PhoneRegisterPayload {
+  display_name?: string
+  phone: string
+  phone_code: string
   password: string
   real_name?: string
 }
@@ -26,8 +39,10 @@ interface RegisterPayload {
 interface AuthContextValue {
   user: User | null
   isAuthenticated: boolean
-  login: (payload: LoginPayload) => Promise<User>
-  register: (payload: RegisterPayload) => Promise<User>
+  loginWithPassword: (payload: PasswordLoginPayload) => Promise<User>
+  loginWithPhoneCode: (payload: PhoneCodeLoginPayload) => Promise<User>
+  registerWithEmail: (payload: EmailRegisterPayload) => Promise<User>
+  registerWithPhone: (payload: PhoneRegisterPayload) => Promise<User>
   logout: () => Promise<void>
   syncUser: (user: User) => void
 }
@@ -60,16 +75,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = useCallback(async (payload: LoginPayload) => {
-    const tokens = await api.post<TokenResponse>('/user/login', payload)
+  const saveLogin = useCallback((tokens: TokenResponse) => {
     tokenStore.set(tokens)
     setUser(tokens.user)
     return tokens.user
   }, [])
 
-  const register = useCallback(
-    (payload: RegisterPayload) => api.post<User>('/user/register', payload),
-    [],
+  const loginWithPassword = useCallback(
+    async (payload: PasswordLoginPayload) => saveLogin(
+      await api.post<TokenResponse>('/user/login', payload),
+    ),
+    [saveLogin],
+  )
+
+  const loginWithPhoneCode = useCallback(
+    async (payload: PhoneCodeLoginPayload) => saveLogin(
+      await api.post<TokenResponse>('/user/login/phone-code', payload),
+    ),
+    [saveLogin],
+  )
+
+  const registerWithEmail = useCallback(
+    async (payload: EmailRegisterPayload) => saveLogin(
+      await api.post<TokenResponse>('/user/register', payload),
+    ),
+    [saveLogin],
+  )
+
+  const registerWithPhone = useCallback(
+    async (payload: PhoneRegisterPayload) => saveLogin(
+      await api.post<TokenResponse>('/user/register/phone', payload),
+    ),
+    [saveLogin],
   )
 
   const logout = useCallback(async () => {
@@ -91,12 +128,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       isAuthenticated: Boolean(user),
-      login,
-      register,
+      loginWithPassword,
+      loginWithPhoneCode,
+      registerWithEmail,
+      registerWithPhone,
       logout,
       syncUser,
     }),
-    [login, logout, register, syncUser, user],
+    [
+      loginWithPassword,
+      loginWithPhoneCode,
+      logout,
+      registerWithEmail,
+      registerWithPhone,
+      syncUser,
+      user,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

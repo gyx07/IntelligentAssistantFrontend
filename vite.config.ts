@@ -9,6 +9,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    // 仅允许当前账号分配的 ngrok 开发域名，不开放通配 Host。
+    allowedHosts: ['cannabis-parade-scary.ngrok-free.dev'],
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',

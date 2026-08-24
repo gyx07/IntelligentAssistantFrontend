@@ -2,27 +2,23 @@ import {
   ArrowRight,
   ArrowClockwise,
   BookOpenText,
-  CalendarBlank,
   ChatCircleDots,
   CheckCircle,
   ClipboardText,
   Clock,
-  Cloud,
-  CloudRain,
   Database,
   FilePlus,
   Key,
-  Lightning,
   MapPin,
   ShieldCheck,
-  Snowflake,
-  Sun,
   UsersThree,
   WarningCircle,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { HomeCalendarDialog } from '../../components/home/HomeCalendarDialog'
+import { HomeWeatherDialog } from '../../components/home/HomeWeatherDialog'
 import { useAuth } from '../../contexts/AuthContext'
 import { api, ApiError } from '../../lib/api'
 import type {
@@ -67,28 +63,6 @@ function dueCopy(days: number | null) {
   if (days < 0) return `已逾期 ${Math.abs(days)} 天`
   if (days === 0) return '今天截止'
   return `${days} 天后截止`
-}
-
-function weatherIconFor(condition?: string | null) {
-  if (!condition) return Cloud
-  if (condition.includes('雷')) return Lightning
-  if (condition.includes('雪')) return Snowflake
-  if (condition.includes('雨')) return CloudRain
-  if (condition.includes('晴')) return Sun
-  return Cloud
-}
-
-function temperatureCopy(value: number | null | undefined) {
-  return value === null || value === undefined ? '--' : `${Math.round(value)}°`
-}
-
-function weatherUpdatedCopy(value: string | null) {
-  if (!value) return '更新时间未知'
-  return `更新于 ${new Date(value).toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })}`
 }
 
 export function HomePage() {
@@ -185,10 +159,9 @@ export function HomePage() {
   const readyRate = knowledgeOverview.data?.total_documents
     ? Math.round((knowledgeOverview.data.ready_documents / knowledgeOverview.data.total_documents) * 100)
     : 0
-  const displayName = user?.real_name || user?.username || '你'
+  const displayName = user?.real_name || user?.display_name || '你'
   const weatherData = homeWeather.data
   const todayWeather = weatherData?.status === 'ready' ? weatherData.today : null
-  const WeatherIcon = weatherIconFor(todayWeather?.day_condition)
   const quickActions = [
     { to: '/chat', label: '开始提问', detail: '从知识库寻找答案', icon: ChatCircleDots },
     { to: '/feishu/new?category=requirement', label: '新建需求', detail: '记录内容与 DDL', icon: ClipboardText },
@@ -210,47 +183,28 @@ export function HomePage() {
           <small>{now.toLocaleTimeString('zh-CN', { second: '2-digit' }).slice(-2)}</small>
         </time>
         <div className="home-context-column">
-          <div className="home-date-card">
-            <CalendarBlank weight="duotone" />
-            <div>
-              <strong>{now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</strong>
-              <span>{now.toLocaleDateString('zh-CN', { year: 'numeric', weekday: 'long' })}</span>
-            </div>
-          </div>
-          <section className={`home-weather-card${weatherData?.stale ? ' is-stale' : ''}`} aria-label="所在城市天气">
-            {weatherData?.status === 'ready' && todayWeather ? (
-              <>
-                <div className="home-weather-heading">
-                  <WeatherIcon weight="duotone" />
-                  <strong>{weatherData.city}</strong>
-                  <span>{todayWeather.day_condition || '天气'}</span>
+          <HomeCalendarDialog today={now} />
+          {weatherData?.status === 'ready' && todayWeather ? (
+            <HomeWeatherDialog weather={weatherData} updateFailed={homeWeather.isError} />
+          ) : (
+            <section className="home-weather-card" aria-label="所在城市天气">
+              {weatherData?.status === 'missing_city' ? (
+                <div className="home-weather-empty">
+                  <MapPin weight="duotone" />
+                  <span><strong>尚未设置城市</strong><small>设置后显示今日天气</small></span>
+                  <Link to="/settings/profile">去设置 <ArrowRight /></Link>
                 </div>
-                <div className="home-weather-temperature">
-                  <strong>{temperatureCopy(todayWeather.low_celsius)} 至 {temperatureCopy(todayWeather.high_celsius)}</strong>
-                  <span>{todayWeather.wind || '风向未知'}{todayWeather.wind_power ? ` · ${todayWeather.wind_power}级` : ''}</span>
+              ) : homeWeather.isError ? (
+                <div className="home-weather-empty is-error">
+                  <WarningCircle weight="duotone" />
+                  <span><strong>天气暂时无法获取</strong><small>请稍后重新加载</small></span>
+                  <button type="button" onClick={() => void homeWeather.refetch()}><ArrowClockwise />重试</button>
                 </div>
-                <small>
-                  {weatherData.stale || homeWeather.isError
-                    ? '更新失败，显示上次结果'
-                    : weatherUpdatedCopy(weatherData.updated_at)}
-                </small>
-              </>
-            ) : weatherData?.status === 'missing_city' ? (
-              <div className="home-weather-empty">
-                <MapPin weight="duotone" />
-                <span><strong>尚未设置城市</strong><small>设置后显示今日天气</small></span>
-                <Link to="/settings/profile">去设置 <ArrowRight /></Link>
-              </div>
-            ) : homeWeather.isError ? (
-              <div className="home-weather-empty is-error">
-                <WarningCircle weight="duotone" />
-                <span><strong>天气暂时无法获取</strong><small>请稍后重新加载</small></span>
-                <button type="button" onClick={() => void homeWeather.refetch()}><ArrowClockwise />重试</button>
-              </div>
-            ) : (
-              <div className="home-weather-loading" aria-label="天气加载中"><i /><span /></div>
-            )}
-          </section>
+              ) : (
+                <div className="home-weather-loading" aria-label="天气加载中"><i /><span /></div>
+              )}
+            </section>
+          )}
         </div>
       </header>
 

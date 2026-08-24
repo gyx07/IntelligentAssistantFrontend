@@ -17,18 +17,22 @@ import {
   PencilSimple,
   Plus,
   ShieldCheck,
+  Stack,
   Trash,
   WarningCircle,
   X,
 } from '@phosphor-icons/react'
 import { Badge, Button, Dialog, Select, Tabs, TextArea, TextField } from '@radix-ui/themes'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { ConfirmActionDialog } from '../../components/common/ConfirmActionDialog'
 import { PageHeader } from '../../components/common/PageHeader'
+import { SectionHeader } from '../../components/common/SectionHeader'
 import { EmptyState, InlineError, ListSkeleton } from '../../components/common/States'
 import { useToast } from '../../contexts/ToastContext'
 import { api, ApiError } from '../../lib/api'
+import { submitFormOnEnter } from '../../lib/formKeyboard'
 import type {
   FeishuCredential,
   FeishuCredentialReveal,
@@ -94,6 +98,11 @@ interface CredentialEditForm {
   title: string
   entries: CredentialDraftField[]
   notes: string
+}
+
+interface RequirementStatusChange {
+  requirement: FeishuRequirement
+  nextStatus: FeishuRequirementStatus
 }
 
 let credentialFieldSequence = 0
@@ -299,6 +308,8 @@ export function FeishuPage() {
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [selectedRequirementId, setSelectedRequirementId] = useState<string | null>(null)
   const [credentialEdit, setCredentialEdit] = useState<CredentialEditForm | null>(null)
+  const [credentialEditConfirmOpen, setCredentialEditConfirmOpen] = useState(false)
+  const [requirementStatusChange, setRequirementStatusChange] = useState<RequirementStatusChange | null>(null)
   const activeSection = location.pathname.endsWith('/new')
     ? 'new'
     : location.pathname.endsWith('/requirements')
@@ -413,7 +424,14 @@ export function FeishuPage() {
         status,
         expected_version: version,
       }),
-    onSuccess: refreshAll,
+    onSuccess: (requirement) => {
+      setRequirementStatusChange(null)
+      refreshAll()
+      showToast({
+        title: '需求状态已更新',
+        description: `${requirement.title} 已改为${requirementStatusCopy[requirement.status].label}`,
+      })
+    },
     onError: (reason) => setError(errorMessage(reason, '需求状态更新失败')),
   })
 
@@ -468,6 +486,7 @@ export function FeishuPage() {
       notes: form.notes.trim() || null,
     }),
     onSuccess: (credential) => {
+      setCredentialEditConfirmOpen(false)
       setCredentialEdit(null)
       setRevealed(null)
       refreshAll()
@@ -567,6 +586,22 @@ export function FeishuPage() {
   )
   const isSaving = createDocument.isPending || createCredential.isPending
 
+  function submitCapture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSubmit || isSaving) return
+    if (category === 'credential') createCredential.mutate()
+    else createDocument.mutate()
+  }
+
+  function submitCredentialEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!credentialEdit || updateCredential.isPending) return
+    const invalid = !credentialEdit.title.trim()
+      || credentialEdit.entries.length === 0
+      || credentialEdit.entries.some((entry) => !entry.label.trim() || !entry.value.trim())
+    if (!invalid) setCredentialEditConfirmOpen(true)
+  }
+
   function parseCredentialText() {
     const parsedFields: CredentialDraftField[] = []
     let parsedTitle = ''
@@ -628,6 +663,7 @@ export function FeishuPage() {
   return (
     <div className="page-container feishu-page">
       <PageHeader
+        eyebrow="FEISHU WORKSPACE"
         title={{ new: '新建飞书资料', documents: '飞书资料库', requirements: '需求看板', credentials: '账密与密钥' }[activeSection]}
         description={{
           new: '保存文字、截图识别结果、文档链接或加密字段。',
@@ -643,13 +679,18 @@ export function FeishuPage() {
       />
 
       <nav className="feishu-local-nav" aria-label="飞书资料栏目">
-        <NavLink to="/feishu/new">新建</NavLink>
-        <NavLink to="/feishu/library">资料库</NavLink>
-        <NavLink to="/feishu/requirements">需求</NavLink>
-        <NavLink to="/feishu/credentials">账密</NavLink>
+        <NavLink to="/feishu/new"><Plus />新建</NavLink>
+        <NavLink to="/feishu/library"><Stack />资料库</NavLink>
+        <NavLink to="/feishu/requirements"><ClipboardText />需求</NavLink>
+        <NavLink to="/feishu/credentials"><Key />账密</NavLink>
       </nav>
 
-      {activeSection === 'new' && <section className="feishu-capture-panel">
+      {activeSection === 'new' && (
+        <form
+          className="feishu-capture-panel"
+          onSubmit={submitCapture}
+          onKeyDown={submitFormOnEnter}
+        >
         <div className="feishu-capture-heading">
           <div>
             <span className="feishu-capture-icon"><Plus weight="bold" /></span>
@@ -765,15 +806,16 @@ export function FeishuPage() {
         <div className="feishu-capture-actions">
           <span>{category === 'credential' ? '敏感字段将使用独立密钥整体加密。' : category === 'requirement' ? '需求说明可留空；填写后只做 OCR 和排版。' : '整理结果只属于当前登录账号。'}</span>
           <Button
+            type="submit"
             disabled={!canSubmit}
             loading={isSaving}
-            onClick={() => category === 'credential' ? createCredential.mutate() : createDocument.mutate()}
           >
             {category === 'credential' ? <LockKey /> : <CheckCircle />}
             {category === 'credential' ? '加密保存' : '保存资料'}
           </Button>
         </div>
-      </section>}
+        </form>
+      )}
 
       {(overview.isError || documents.isError || requirements.isError || credentials.isError) && (
         <InlineError message="部分资料暂时无法同步，系统会继续重试。" />
@@ -783,12 +825,17 @@ export function FeishuPage() {
 
         <Tabs.Content value="documents">
           <section className="content-section feishu-documents-section">
-            <div className="section-heading feishu-section-heading">
-              <div><h2>已整理资料</h2><p>查看保存的正文、OCR 结果和可选飞书链接。</p></div>
-              <TextField.Root className="feishu-search-control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索标题或摘要">
-                <TextField.Slot><MagnifyingGlass /></TextField.Slot>
-              </TextField.Root>
-            </div>
+            <SectionHeader
+              className="feishu-section-heading"
+              icon={<Stack weight="duotone" />}
+              title="已整理资料"
+              description="查看保存的正文、OCR 结果和可选飞书链接。"
+              action={(
+                <TextField.Root className="feishu-search-control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索标题或摘要">
+                  <TextField.Slot><MagnifyingGlass /></TextField.Slot>
+                </TextField.Root>
+              )}
+            />
             <div className="feishu-resource-filters" role="group" aria-label="按资料类型筛选">
               {resourceFilters.map((option) => (
                 <button
@@ -911,11 +958,13 @@ export function FeishuPage() {
                                 <SourceLink href={requirement.source_url}>{requirement.source_title}</SourceLink>
                                 <Select.Root
                                   value={requirement.status}
-                                  onValueChange={(value) => updateRequirement.mutate({
-                                    id: requirement.id,
-                                    status: value as FeishuRequirementStatus,
-                                    version: requirement.version,
-                                  })}
+                                  onValueChange={(value) => {
+                                    const nextStatus = value as FeishuRequirementStatus
+                                    if (nextStatus !== requirement.status) {
+                                      setError('')
+                                      setRequirementStatusChange({ requirement, nextStatus })
+                                    }
+                                  }}
                                 >
                                   <Select.Trigger aria-label={`修改 ${requirement.title} 的状态`} />
                                   <Select.Content>{requirementColumns.map((option) => <Select.Item key={option.value} value={option.value}>{option.label}</Select.Item>)}</Select.Content>
@@ -936,7 +985,12 @@ export function FeishuPage() {
 
         <Tabs.Content value="credentials">
           <section className="content-section">
-            <div className="section-heading"><div><h2>账密与密钥</h2><p>按记录保存任意敏感字段，列表默认隐藏字段值。</p></div><span className="feishu-safety-note"><ShieldCheck />整体加密存储</span></div>
+            <SectionHeader
+              icon={<LockKey weight="duotone" />}
+              title="账密与密钥"
+              description="按记录保存任意敏感字段，列表默认隐藏字段值。"
+              meta={<span className="feishu-safety-note"><ShieldCheck />整体加密存储</span>}
+            />
             {credentials.isLoading ? <ListSkeleton rows={3} /> : (credentials.data?.length ?? 0) === 0 ? (
               <EmptyState icon={<LockKey />} title="还没有敏感记录" description="新建资料时选择“账密与密钥”，添加需要保存的字段。" />
             ) : (
@@ -953,7 +1007,7 @@ export function FeishuPage() {
                       <div className="feishu-revealed-fields">
                         {credential.entry_labels.map((label, index) => (
                           <div key={`${label}-${index}`}>
-                            <span><b>{label}</b><code>{isRevealed ? revealed.entries[index]?.value ?? '—' : '••••••••'}</code></span>
+                            <span><b>{label}</b><code>{isRevealed ? revealed.entries[index]?.value ?? '未填写' : '••••••••'}</code></span>
                             <Button
                               size="1"
                               variant="ghost"
@@ -1136,14 +1190,21 @@ export function FeishuPage() {
       <Dialog.Root
         open={Boolean(credentialEdit)}
         onOpenChange={(open) => {
-          if (!open) setCredentialEdit(null)
+          if (!open && !updateCredential.isPending) {
+            setCredentialEditConfirmOpen(false)
+            setCredentialEdit(null)
+          }
         }}
       >
         <Dialog.Content maxWidth="620px">
           <Dialog.Title>修改账密与密钥</Dialog.Title>
           <Dialog.Description>修改后的字段和值会重新整体加密，不会发送给大模型。</Dialog.Description>
           {credentialEdit && (
-            <div className="feishu-credential-edit-form">
+            <form
+              className="feishu-credential-edit-form"
+              onSubmit={submitCredentialEdit}
+              onKeyDown={submitFormOnEnter}
+            >
               <label className="field-block feishu-field-wide">
                 <span>标题</span>
                 <TextField.Root
@@ -1167,19 +1228,60 @@ export function FeishuPage() {
                 />
               </label>
               <div className="dialog-actions">
-                <Dialog.Close><Button variant="soft" color="gray">取消</Button></Dialog.Close>
+                <Dialog.Close><Button type="button" variant="soft" color="gray">取消</Button></Dialog.Close>
                 <Button
+                  type="submit"
                   loading={updateCredential.isPending}
                   disabled={!credentialEdit.title.trim() || credentialEdit.entries.length === 0 || credentialEdit.entries.some((entry) => !entry.label.trim() || !entry.value.trim())}
-                  onClick={() => updateCredential.mutate(credentialEdit)}
                 >
-                  <CheckCircle />保存修改
+                  <CheckCircle />继续确认
                 </Button>
               </div>
-            </div>
+            </form>
           )}
         </Dialog.Content>
       </Dialog.Root>
+
+      <ConfirmActionDialog
+        open={Boolean(requirementStatusChange)}
+        title="确认修改需求状态？"
+        description="状态修改会同步到需求看板，并影响未完成需求统计和截止提醒。"
+        confirmLabel="确认修改"
+        loading={updateRequirement.isPending}
+        onOpenChange={(open) => { if (!open) setRequirementStatusChange(null) }}
+        onConfirm={() => requirementStatusChange && updateRequirement.mutate({
+          id: requirementStatusChange.requirement.id,
+          status: requirementStatusChange.nextStatus,
+          version: requirementStatusChange.requirement.version,
+        })}
+      >
+        {requirementStatusChange && (
+          <div className="confirm-action-summary">
+            <div><span>需求</span><strong>{requirementStatusChange.requirement.title}</strong></div>
+            <div><span>当前状态</span><strong>{requirementStatusCopy[requirementStatusChange.requirement.status].label}</strong></div>
+            <div><span>修改为</span><strong>{requirementStatusCopy[requirementStatusChange.nextStatus].label}</strong></div>
+            {error && <InlineError message={error} />}
+          </div>
+        )}
+      </ConfirmActionDialog>
+
+      <ConfirmActionDialog
+        open={credentialEditConfirmOpen}
+        title="确认修改账密信息？"
+        description="保存后原加密内容会被新内容覆盖，请确认字段名称和值均已核对。"
+        confirmLabel="确认保存修改"
+        loading={updateCredential.isPending}
+        onOpenChange={setCredentialEditConfirmOpen}
+        onConfirm={() => credentialEdit && updateCredential.mutate(credentialEdit)}
+      >
+        {credentialEdit && (
+          <div className="confirm-action-summary">
+            <div><span>记录</span><strong>{credentialEdit.title.trim()}</strong></div>
+            <div><span>加密字段</span><strong>{credentialEdit.entries.length} 个</strong></div>
+            {error && <InlineError message={error} />}
+          </div>
+        )}
+      </ConfirmActionDialog>
     </div>
   )
 }

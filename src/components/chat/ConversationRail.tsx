@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
   ArrowCounterClockwise,
@@ -42,39 +42,85 @@ function ConversationMenu({
 }: Pick<ConversationRailProps, 'onRename' | 'onArchive' | 'onDelete'> & {
   conversation: RagConversation
 }) {
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [title, setTitle] = useState(conversation.title)
+  const [renameOpen, setRenameOpen] = useState(false)
+
+  function closeRenameMenu() {
+    setRenameOpen(false)
+    setMenuOpen(false)
+    window.setTimeout(() => {
+      if (document.activeElement === menuTriggerRef.current) menuTriggerRef.current.blur()
+    }, 240)
+  }
+
+  function saveRename() {
+    const nextTitle = title.trim()
+    if (!nextTitle) return
+    onRename(conversation.id, nextTitle)
+    window.setTimeout(closeRenameMenu, 120)
+  }
+
+  function submitRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    saveRename()
+  }
+
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
       <DropdownMenu.Trigger>
-        <IconButton variant="ghost" color="gray" size="1" aria-label="会话操作">
+        <IconButton ref={menuTriggerRef} variant="ghost" color="gray" size="1" aria-label="会话操作">
           <DotsThree size={18} weight="bold" />
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        <Dialog.Root>
+        <Dialog.Root
+          open={renameOpen}
+          onOpenChange={(open) => {
+            setRenameOpen(open)
+            if (open) setTitle(conversation.title)
+            else closeRenameMenu()
+          }}
+        >
           <Dialog.Trigger>
-            <DropdownMenu.Item onSelect={(event) => event.preventDefault()}>
+            <DropdownMenu.Item onSelect={(event) => {
+              event.preventDefault()
+              setTitle(conversation.title)
+            }}>
               <NotePencil /> 修改标题
             </DropdownMenu.Item>
           </Dialog.Trigger>
           <Dialog.Content maxWidth="420px">
             <Dialog.Title>修改会话标题</Dialog.Title>
             <Dialog.Description>使用容易识别的标题整理问答记录。</Dialog.Description>
-            <TextField.Root
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={255}
-              mt="4"
-              autoFocus
-            />
-            <div className="dialog-actions">
-              <Dialog.Close><Button variant="soft" color="gray">取消</Button></Dialog.Close>
-              <Dialog.Close>
-                <Button onClick={() => title.trim() && onRename(conversation.id, title.trim())}>
+            <form
+              onSubmit={submitRename}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                event.stopPropagation()
+                saveRename()
+              }}
+            >
+              <TextField.Root
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={255}
+                mt="4"
+                autoFocus
+              />
+              <div className="dialog-actions">
+                <Dialog.Close>
+                  <Button type="button" variant="soft" color="gray" onClick={closeRenameMenu}>
+                    取消
+                  </Button>
+                </Dialog.Close>
+                <Button type="submit" disabled={!title.trim()}>
                   保存标题
                 </Button>
-              </Dialog.Close>
-            </div>
+              </div>
+            </form>
           </Dialog.Content>
         </Dialog.Root>
         <DropdownMenu.Item
