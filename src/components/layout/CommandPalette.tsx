@@ -1,5 +1,8 @@
 import {
   BookOpenText,
+  ChartLineUp,
+  Broadcast,
+  CalendarDots,
   ChatCircleDots,
   ClipboardText,
   FilePlus,
@@ -13,6 +16,7 @@ import {
 import { Dialog } from '@radix-ui/themes'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { preloadRoute } from '../../routes/routeRegistry'
 import type { UserRole } from '../../types/api'
 
 type CommandItem = {
@@ -40,6 +44,22 @@ const workspaceCommands: CommandItem[] = [
     group: '工作台',
     keywords: 'chat ai knowledge 问答 对话 提问',
     icon: ChatCircleDots,
+  },
+  {
+    to: '/social',
+    label: '打开动态广场',
+    description: '浏览分享，发布文字、图片和链接',
+    group: '工作台',
+    keywords: 'social feed share 动态 分享 交流',
+    icon: Broadcast,
+  },
+  {
+    to: '/activities',
+    label: '打开活动广场',
+    description: '查看活动时间和抢取限量名额',
+    group: '工作台',
+    keywords: 'activity event seat 活动 报名 名额 秒杀',
+    icon: CalendarDots,
   },
   {
     to: '/feishu/new',
@@ -76,6 +96,22 @@ const workspaceCommands: CommandItem[] = [
 ]
 
 const managementCommands: CommandItem[] = [
+  {
+    to: '/admin/activities',
+    label: '管理活动',
+    description: '创建活动并查看最终报名名单',
+    group: '系统管理',
+    keywords: 'activity admin capacity 活动 管理 名额',
+    icon: CalendarDots,
+  },
+  {
+    to: '/admin/analytics',
+    label: '查看数据洞察',
+    description: '查看账号、知识库和动态广场运行趋势',
+    group: '系统管理',
+    keywords: 'analytics dashboard metrics 数据 洞察 趋势 看板',
+    icon: ChartLineUp,
+  },
   {
     to: '/knowledge',
     label: '管理知识库',
@@ -208,7 +244,11 @@ export function CommandPalette({ role, collapsed = false }: { role?: UserRole; c
                         type="button"
                         className={filtered[activeIndex]?.to === command.to ? 'active' : ''}
                         key={command.to}
-                        onMouseEnter={() => setActiveIndex(filtered.indexOf(command))}
+                        onMouseEnter={() => {
+                          setActiveIndex(filtered.indexOf(command))
+                          preloadRoute(command.to)
+                        }}
+                        onFocus={() => preloadRoute(command.to)}
                         onClick={() => goTo(command)}
                       >
                         <span className="command-item-icon"><Icon weight="duotone" /></span>

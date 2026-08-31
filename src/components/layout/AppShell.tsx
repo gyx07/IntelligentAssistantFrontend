@@ -1,6 +1,9 @@
 import {
   BookOpenText,
+  Broadcast,
+  CalendarDots,
   CaretRight,
+  ChartLineUp,
   ChatCircleDots,
   ClipboardText,
   FilePlus,
@@ -11,13 +14,16 @@ import {
   Stack,
   UsersThree,
 } from '@phosphor-icons/react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { preloadCommonRoutes, preloadRoute } from '../../routes/routeRegistry'
 import { Brand } from '../common/Brand'
 import { ResizeHandle, usePersistentPanelWidth } from '../common/ResizeHandle'
+import { RouteContentSkeleton } from '../common/States'
 import { AccountMenu } from './AccountMenu'
 import { CommandPalette } from './CommandPalette'
+import { BlurFade } from '../magicui/blur-fade'
 
 type NavigationItem = {
   to: string
@@ -29,6 +35,8 @@ type NavigationItem = {
 const primaryNav: NavigationItem[] = [
   { to: '/home', label: '首页', icon: HouseLine },
   { to: '/chat', label: '知识问答', icon: ChatCircleDots },
+  { to: '/activities', label: '活动广场', icon: CalendarDots },
+  { to: '/social', label: '动态广场', icon: Broadcast },
   {
     to: '/feishu/library',
     label: '飞书资料',
@@ -43,6 +51,8 @@ const primaryNav: NavigationItem[] = [
 ]
 
 const adminNav: NavigationItem[] = [
+  { to: '/admin/analytics', label: '数据洞察', icon: ChartLineUp },
+  { to: '/admin/activities', label: '活动管理', icon: CalendarDots },
   { to: '/knowledge', label: '知识库', icon: BookOpenText },
   { to: '/admin/users', label: '用户管理', icon: UsersThree },
 ]
@@ -69,6 +79,16 @@ export function AppShell() {
     localStorage.setItem('layout:sidebar-collapsed', String(sidebarCollapsed))
   }, [sidebarCollapsed])
 
+  useEffect(() => {
+    const preload = () => preloadCommonRoutes(location.pathname)
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(preload, { timeout: 2500 })
+      return () => window.cancelIdleCallback(idleId)
+    }
+    const timeoutId = window.setTimeout(preload, 1200)
+    return () => window.clearTimeout(timeoutId)
+  }, [location.pathname])
+
   function renderNavigationItems(items: NavigationItem[]) {
     return items.map(({ to, label, icon: Icon, children }) => {
       const isFeishuActive = to.startsWith('/feishu') && location.pathname.startsWith('/feishu')
@@ -82,6 +102,8 @@ export function AppShell() {
               aria-expanded={isExpanded}
               aria-controls={`submenu-${to.replaceAll('/', '-')}`}
               title={sidebarCollapsed ? label : undefined}
+              onPointerEnter={() => preloadRoute(to)}
+              onFocus={() => preloadRoute(to)}
               onClick={() => {
                 if (sidebarCollapsed) {
                   setSidebarCollapsed(false)
@@ -100,6 +122,8 @@ export function AppShell() {
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
               to={to}
               title={sidebarCollapsed ? label : undefined}
+              onPointerEnter={() => preloadRoute(to)}
+              onFocus={() => preloadRoute(to)}
             >
               <Icon size={20} weight="duotone" />
               <span>{label}</span>
@@ -116,6 +140,8 @@ export function AppShell() {
                   className={({ isActive }) => `nav-subitem${isActive ? ' active' : ''}`}
                   key={childTo}
                   to={childTo}
+                  onPointerEnter={() => preloadRoute(childTo)}
+                  onFocus={() => preloadRoute(childTo)}
                 >
                   <ChildIcon size={15} weight="regular" />
                   <span>{childLabel}</span>
@@ -147,9 +173,9 @@ export function AppShell() {
         <CommandPalette role={user?.role} collapsed={sidebarCollapsed} />
         <nav className="sidebar-nav" aria-label="主导航">
           <p className="nav-group-label">工作台</p>
-          {renderNavigationItems(primaryNav.slice(0, 2))}
+          {renderNavigationItems(primaryNav.slice(0, 4))}
           <p className="nav-group-label nav-group-secondary">资料空间</p>
-          {renderNavigationItems(primaryNav.slice(2))}
+          {renderNavigationItems(primaryNav.slice(4))}
           {user?.role !== 'user' && (
             <>
               <p className="nav-group-label nav-group-secondary">系统管理</p>
@@ -179,7 +205,17 @@ export function AppShell() {
       </header>
 
       <main className="app-main">
-        <div className="route-stage" key={location.pathname}><Outlet /></div>
+        <Suspense fallback={<RouteContentSkeleton />}>
+          <BlurFade
+            className="route-stage"
+            key={location.pathname}
+            duration={0.2}
+            yOffset={4}
+            blur="3px"
+          >
+            <Outlet />
+          </BlurFade>
+        </Suspense>
       </main>
 
       <nav className="mobile-nav" aria-label="移动端主导航">
@@ -188,6 +224,8 @@ export function AppShell() {
             className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}
             key={to}
             to={to}
+            onPointerEnter={() => preloadRoute(to)}
+            onFocus={() => preloadRoute(to)}
           >
             <Icon size={21} weight="duotone" />
             <span>{label}</span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Button, AlertDialog } from '@radix-ui/themes'
+import { AlertDialog } from '@radix-ui/themes'
+import { Button } from '../ui/button'
 
 interface ConfirmActionDialogProps {
   open: boolean
@@ -38,8 +39,7 @@ export function ConfirmActionDialog({
         <div className="dialog-actions">
           <Button
             type="button"
-            variant="soft"
-            color="gray"
+            variant="secondary"
             disabled={loading}
             onClick={() => onOpenChange(false)}
           >
@@ -47,7 +47,7 @@ export function ConfirmActionDialog({
           </Button>
           <Button
             type="button"
-            color={destructive ? 'red' : undefined}
+            variant={destructive ? 'destructive' : 'default'}
             loading={loading}
             onClick={onConfirm}
           >

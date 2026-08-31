@@ -1,4 +1,5 @@
-import { CheckCircle, X } from '@phosphor-icons/react'
+import { CircleCheck, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   createContext,
   useCallback,
@@ -51,19 +52,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       <div className="toast-viewport" aria-live="polite" aria-atomic="true">
-        {toast && (
-          <div className="app-toast" key={toast.id} role="status">
-            <CheckCircle weight="fill" />
-            <div>
-              <strong>{toast.title}</strong>
-              {toast.description && <span>{toast.description}</span>}
-            </div>
-            <button type="button" onClick={dismiss} aria-label="关闭提示">
-              <X />
-            </button>
-            <i aria-hidden="true" />
-          </div>
-        )}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              className="app-toast"
+              key={toast.id}
+              role="status"
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -7, scale: 0.98 }}
+              transition={{ duration: 0.22 }}
+            >
+              <CircleCheck fill="currentColor" />
+              <div>
+                <strong>{toast.title}</strong>
+                {toast.description && <span>{toast.description}</span>}
+              </div>
+              <button type="button" onClick={dismiss} aria-label="关闭提示">
+                <X />
+              </button>
+              <i aria-hidden="true" />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   )

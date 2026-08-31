@@ -78,6 +78,39 @@ export interface UserListResponse {
   size: number
 }
 
+export type AnalyticsWindowDays = 7 | 14 | 30
+
+export interface AnalyticsSummary {
+  total_users: number
+  active_users: number
+  knowledge_documents: number
+  completed_documents: number
+  published_posts: number
+  total_engagements: number
+}
+
+export interface AnalyticsActivityPoint {
+  date: string
+  registrations: number
+  posts: number
+  interactions: number
+  documents: number
+}
+
+export interface AnalyticsDistributionItem {
+  key: string
+  value: number
+}
+
+export interface AnalyticsOverview {
+  generated_at: string
+  window_days: number
+  summary: AnalyticsSummary
+  daily_activity: AnalyticsActivityPoint[]
+  user_roles: AnalyticsDistributionItem[]
+  knowledge_statuses: AnalyticsDistributionItem[]
+}
+
 export type DocumentStatus = 'indexing' | 'completed' | 'failed'
 export type KnowledgeIngestionStatus =
   | 'pending_dispatch'
@@ -283,6 +316,181 @@ export interface BatchUploadResponse {
 
 export interface MessageResponse {
   message: string
+}
+
+export interface SocialAuthor {
+  id: string
+  display_name: string
+  real_name: string | null
+  avatar_url: string | null
+}
+
+export interface SocialMedia {
+  id: string
+  url: string
+  mime_type: string
+  size_bytes: number
+  sort_order: number
+}
+
+export type SocialPostStatus = 'published' | 'hidden' | 'deleted'
+export type SocialCommentStatus = 'published' | 'hidden' | 'deleted'
+
+export interface SocialPost {
+  id: string
+  author: SocialAuthor
+  content: string | null
+  link_url: string | null
+  status: SocialPostStatus
+  images: SocialMedia[]
+  like_count: number
+  comment_count: number
+  viewer_has_liked: boolean
+  can_delete: boolean
+  hidden_reason: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SocialFeed {
+  items: SocialPost[]
+  next_cursor: string | null
+}
+
+export interface SocialComment {
+  id: string
+  post_id: string
+  author: SocialAuthor
+  reply_to_user: SocialAuthor | null
+  content: string | null
+  status: SocialCommentStatus
+  can_delete: boolean
+  created_at: string
+  replies: SocialComment[]
+}
+
+export interface SocialCommentPage {
+  items: SocialComment[]
+  next_cursor: string | null
+}
+
+export interface SocialLikeResult {
+  liked: boolean
+  like_count: number
+}
+
+export type ActivityStatus = 'draft' | 'published' | 'cancelled'
+export type ActivityPhase =
+  | 'draft'
+  | 'upcoming'
+  | 'registering'
+  | 'sold_out'
+  | 'registration_closed'
+  | 'in_progress'
+  | 'ended'
+  | 'cancelled'
+export type ActivityRegistrationStatus = 'queued' | 'confirmed' | 'failed' | 'cancelled'
+
+export interface Activity {
+  id: string
+  title: string
+  summary: string
+  content: string | null
+  cover_asset_id: string | null
+  cover_url: string | null
+  location: string | null
+  capacity: number
+  registered_count: number
+  remaining_count: number
+  registration_start_at: string
+  registration_end_at: string
+  activity_start_at: string
+  activity_end_at: string
+  status: ActivityStatus
+  phase: ActivityPhase
+  my_registration_status: ActivityRegistrationStatus | null
+  created_by_user_id: string | null
+  published_at: string | null
+  cancelled_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ActivityPage {
+  items: Activity[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface ActivityReservation {
+  request_id: string
+  activity_id: string
+  status: ActivityRegistrationStatus
+  remaining_count: number | null
+  registration_id: string | null
+  message: string
+}
+
+export interface ActivityRegistration {
+  id: string
+  activity_id: string
+  user_id: string
+  status: Exclude<ActivityRegistrationStatus, 'queued' | 'failed'>
+  reserved_at: string
+  confirmed_at: string
+  cancelled_at: string | null
+  created_at: string
+}
+
+export interface MyActivityRegistration extends ActivityRegistration {
+  activity: Activity
+}
+
+export interface ActivityRegistrationPage {
+  items: ActivityRegistration[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface MyActivityRegistrationPage {
+  items: MyActivityRegistration[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface CreateActivityPayload {
+  title: string
+  summary: string
+  content: string | null
+  cover_asset_id: string | null
+  location: string | null
+  capacity: number
+  registration_start_at: string
+  registration_end_at: string
+  activity_start_at: string
+  activity_end_at: string
+}
+
+export interface ActivityCoverAsset {
+  id: string
+  name: string
+  object_key: string
+  url: string
+  content_type: string
+  byte_size: number
+  sort_order: number
+  is_enabled: boolean
+  created_by_user_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ActivityCoverAssetList {
+  items: ActivityCoverAsset[]
+  total: number
 }
 
 export type FeishuDocumentStatus = 'indexing' | 'analyzing' | 'completed' | 'failed'

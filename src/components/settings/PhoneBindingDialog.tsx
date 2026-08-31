@@ -100,10 +100,6 @@ export function PhoneBindingDialog({
       })
       onBound(nextUser)
       onOpenChange(false)
-      showToast({
-        title: '手机号绑定成功',
-        description: '现在可以使用手机号密码或短信验证码登录',
-      })
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : '手机号绑定失败，请稍后重试')
     } finally {

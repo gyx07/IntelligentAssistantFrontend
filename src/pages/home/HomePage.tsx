@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { HomeCalendarDialog } from '../../components/home/HomeCalendarDialog'
 import { HomeWeatherDialog } from '../../components/home/HomeWeatherDialog'
+import { NumberTicker } from '../../components/magicui/number-ticker'
 import { useAuth } from '../../contexts/AuthContext'
 import { api, ApiError } from '../../lib/api'
 import type {
@@ -275,7 +276,7 @@ export function HomePage() {
           ) : (
             <>
               <div className="home-requirement-total">
-                <strong>{requirements.isLoading ? '--' : requirementTotal}</strong>
+                <strong>{requirements.isLoading ? '--' : <NumberTicker value={requirementTotal} />}</strong>
                 <span>条需求</span>
                 <small>{completionRate}% 已完成</small>
               </div>
@@ -308,9 +309,9 @@ export function HomePage() {
           ) : (
             <>
               <div className="home-knowledge-metrics">
-                <div><strong>{knowledgeOverview.data?.ready_documents ?? '--'}</strong><span>已就绪文档</span></div>
-                <div><strong>{knowledgeOverview.data?.total_chunks ?? '--'}</strong><span>可检索分块</span></div>
-                <div><strong>{knowledgeOverview.data?.processing_documents ?? '--'}</strong><span>处理中</span></div>
+                <div><strong>{knowledgeOverview.data ? <NumberTicker value={knowledgeOverview.data.ready_documents} /> : '--'}</strong><span>已就绪文档</span></div>
+                <div><strong>{knowledgeOverview.data ? <NumberTicker value={knowledgeOverview.data.total_chunks} /> : '--'}</strong><span>可检索分块</span></div>
+                <div><strong>{knowledgeOverview.data ? <NumberTicker value={knowledgeOverview.data.processing_documents} /> : '--'}</strong><span>处理中</span></div>
               </div>
               <div className="home-knowledge-health">
                 <div><span>索引就绪度</span><strong>{readyRate}%</strong></div>
@@ -339,9 +340,9 @@ export function HomePage() {
               <p className="home-panel-error"><WarningCircle />用户统计暂时无法加载</p>
             ) : (
               <div className="home-admin-metrics">
-                <div><span>全部账号</span><strong>{usersOverview.data?.total ?? '--'}</strong></div>
-                <div><span>正常账号</span><strong>{activeUsersOverview.data?.total ?? '--'}</strong></div>
-                <div><span>今日新增</span><strong>{newUsersOverview.data?.total ?? '--'}</strong></div>
+                <div><span>全部账号</span><strong>{usersOverview.data ? <NumberTicker value={usersOverview.data.total} /> : '--'}</strong></div>
+                <div><span>正常账号</span><strong>{activeUsersOverview.data ? <NumberTicker value={activeUsersOverview.data.total} /> : '--'}</strong></div>
+                <div><span>今日新增</span><strong>{newUsersOverview.data ? <NumberTicker value={newUsersOverview.data.total} /> : '--'}</strong></div>
               </div>
             )}
             <Link className="home-panel-link" to="/admin/users">进入用户管理 <ArrowRight /></Link>

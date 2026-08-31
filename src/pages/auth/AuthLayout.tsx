@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Quotes, ShieldCheck, Sparkle } from '@phosphor-icons/react'
 import { Brand } from '../../components/common/Brand'
+import { BlurFade } from '../../components/magicui/blur-fade'
 
 export function AuthLayout({
   title,
@@ -17,7 +18,7 @@ export function AuthLayout({
     <main className="auth-page">
       <section className="auth-story" aria-label="产品介绍">
         <Brand />
-        <div className="auth-story-center">
+        <BlurFade className="auth-story-center" delay={0.06} yOffset={12}>
           <div className="auth-thesis">
             <span className="auth-kicker">Knowledge, ordered.</span>
             <h1>知识有出处，<br />回答有依据。</h1>
@@ -28,13 +29,13 @@ export function AuthLayout({
             <div><ShieldCheck weight="duotone" /><span><strong>权限可控制</strong><small>敏感操作经过确认</small></span></div>
             <div><Sparkle weight="duotone" /><span><strong>任务可协作</strong><small>问答与项目资料联动</small></span></div>
           </div>
-        </div>
+        </BlurFade>
         <div className="source-rhythm" aria-hidden="true">
           <span>DOC</span><i /><span>VECTOR</span><i /><span>ANSWER</span>
         </div>
       </section>
       <section className="auth-panel">
-        <div className="auth-form-wrap">
+        <BlurFade className="auth-form-wrap" delay={0.12} yOffset={10}>
           <div className="auth-mobile-brand"><Brand /></div>
           <header>
             <h2>{title}</h2>
@@ -42,7 +43,7 @@ export function AuthLayout({
           </header>
           {children}
           <footer>{footer}</footer>
-        </div>
+        </BlurFade>
       </section>
     </main>
   )

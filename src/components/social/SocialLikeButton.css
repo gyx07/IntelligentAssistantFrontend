@@ -1,0 +1,51 @@
+.social-like-visual {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.social-like-visual > span {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 58%;
+}
+
+.social-like-burst {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 -11px 0 -4px currentColor,
+    9px -6px 0 -4px currentColor,
+    10px 6px 0 -4px currentColor,
+    0 11px 0 -4px currentColor,
+    -10px 6px 0 -4px currentColor,
+    -9px -6px 0 -4px currentColor;
+}
+
+.social-like-label {
+  min-width: 1.6ch;
+  display: inline-grid;
+  overflow: hidden;
+}
+
+.social-like-label > span {
+  grid-area: 1 / 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-like-burst {
+    display: none;
+  }
+}

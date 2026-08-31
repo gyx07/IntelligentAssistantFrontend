@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Theme } from '@radix-ui/themes'
+import { MotionConfig } from 'motion/react'
 import '@radix-ui/themes/styles.css'
 import './styles/index.css'
 import App from './App'
@@ -39,11 +40,16 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider>
       <DesignSystem>
         <QueryClientProvider client={queryClient}>
-          <ToastProvider>
-            <AuthProvider>
-              <App />
-            </AuthProvider>
-          </ToastProvider>
+          <MotionConfig
+            reducedMotion="user"
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <ToastProvider>
+              <AuthProvider>
+                <App />
+              </AuthProvider>
+            </ToastProvider>
+          </MotionConfig>
         </QueryClientProvider>
       </DesignSystem>
     </ThemeProvider>

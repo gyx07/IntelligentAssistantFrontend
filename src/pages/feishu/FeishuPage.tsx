@@ -28,6 +28,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ConfirmActionDialog } from '../../components/common/ConfirmActionDialog'
 import { PageHeader } from '../../components/common/PageHeader'
+import { PageSuccessMoment, usePageSuccessMoment } from '../../components/common/PageSuccessMoment'
 import { SectionHeader } from '../../components/common/SectionHeader'
 import { EmptyState, InlineError, ListSkeleton } from '../../components/common/States'
 import { useToast } from '../../contexts/ToastContext'
@@ -289,6 +290,7 @@ function CredentialFieldsEditor({
 export function FeishuPage() {
   const queryClient = useQueryClient()
   const { showToast } = useToast()
+  const { moment, showSuccessMoment, dismissSuccessMoment } = usePageSuccessMoment()
   const location = useLocation()
   const navigate = useNavigate()
   const [category, setCategory] = useState<IntakeCategory>('requirement')
@@ -398,7 +400,7 @@ export function FeishuPage() {
       setError('')
       resetForm()
       refreshAll()
-      showToast({ title: '资料已整理', description: `${document.title} 已放入资料库` })
+      showSuccessMoment('资料已整理', `${document.title} 已放入资料库`)
     },
     onError: (reason) => setError(errorMessage(reason, '资料保存失败')),
   })
@@ -413,7 +415,7 @@ export function FeishuPage() {
       setError('')
       resetForm()
       refreshAll()
-      showToast({ title: '账密已加密保存', description: credential.title })
+      showSuccessMoment('账密已安全保存', `${credential.title} 已放入加密资料库`)
     },
     onError: (reason) => setError(errorMessage(reason, '账密保存失败')),
   })
@@ -1282,6 +1284,10 @@ export function FeishuPage() {
           </div>
         )}
       </ConfirmActionDialog>
+      <PageSuccessMoment
+        moment={moment}
+        onDismiss={dismissSuccessMoment}
+      />
     </div>
   )
 }

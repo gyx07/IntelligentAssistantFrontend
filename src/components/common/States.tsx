@@ -1,24 +1,52 @@
-import { Button, Callout, Skeleton } from '@radix-ui/themes'
-import { Info, Sparkle, WarningCircle } from '@phosphor-icons/react'
+import { CircleAlert, Info, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Brand } from './Brand'
+import { Alert, AlertDescription } from '../ui/alert'
+import { Button } from '../ui/button'
+import { Skeleton } from '../ui/skeleton'
 
 export function PageLoader() {
   return (
     <main className="page-loader" aria-label="页面加载中">
-      <div className="page-loader-mark"><Brand /><Sparkle weight="fill" /></div>
+      <div className="page-loader-mark"><Brand /><Sparkles fill="currentColor" /></div>
       <p>正在准备工作空间</p>
       <div className="loader-line" aria-hidden="true"><span /></div>
     </main>
   )
 }
 
+export function RouteContentSkeleton() {
+  return (
+    <section className="route-loader" aria-busy="true" aria-label="正在加载页面内容">
+      <div className="route-loader-heading">
+        <Skeleton className="route-loader-kicker" />
+        <Skeleton className="route-loader-title" />
+        <Skeleton className="route-loader-description" />
+      </div>
+      <div className="route-loader-summary">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div key={index}>
+            <Skeleton className="route-loader-label" />
+            <Skeleton className="route-loader-value" />
+          </div>
+        ))}
+      </div>
+      <div className="route-loader-content">
+        <Skeleton className="route-loader-content-title" />
+        <Skeleton className="route-loader-content-line wide" />
+        <Skeleton className="route-loader-content-line" />
+        <Skeleton className="route-loader-content-block" />
+      </div>
+    </section>
+  )
+}
+
 export function InlineError({ message }: { message: string }) {
   return (
-    <Callout.Root color="red" role="alert" size="1">
-      <Callout.Icon><WarningCircle weight="fill" /></Callout.Icon>
-      <Callout.Text>{message}</Callout.Text>
-    </Callout.Root>
+    <Alert variant="destructive">
+      <CircleAlert fill="currentColor" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   )
 }
 
@@ -48,12 +76,12 @@ export function ListSkeleton({ rows = 4 }: { rows?: number }) {
     <div className="skeleton-list" aria-label="正在加载">
       {Array.from({ length: rows }).map((_, index) => (
         <div className="skeleton-row" key={index}>
-          <Skeleton className="skeleton-leading" width="38px" height="38px" />
+          <Skeleton className="skeleton-leading" style={{ width: 38, height: 38 }} />
           <div>
-            <Skeleton width={`${Math.max(42, 75 - index * 7)}%`} height="15px" />
-            <Skeleton width="34%" height="12px" />
+            <Skeleton style={{ width: `${Math.max(42, 75 - index * 7)}%`, height: 15 }} />
+            <Skeleton style={{ width: '34%', height: 12 }} />
           </div>
-          <Skeleton className="skeleton-trailing" width="58px" height="24px" />
+          <Skeleton className="skeleton-trailing" style={{ width: 58, height: 24 }} />
         </div>
       ))}
     </div>
@@ -66,24 +94,24 @@ export function ChatMessageSkeleton() {
       <div className="chat-skeleton-row assistant">
         <Skeleton className="chat-skeleton-avatar" />
         <div>
-          <Skeleton width="84px" height="12px" />
-          <Skeleton width="92%" height="14px" />
-          <Skeleton width="76%" height="14px" />
-          <Skeleton width="54%" height="14px" />
+          <Skeleton style={{ width: 84, height: 12 }} />
+          <Skeleton style={{ width: '92%', height: 14 }} />
+          <Skeleton style={{ width: '76%', height: 14 }} />
+          <Skeleton style={{ width: '54%', height: 14 }} />
         </div>
       </div>
       <div className="chat-skeleton-row user">
         <div>
-          <Skeleton width="68%" height="14px" />
-          <Skeleton width="46%" height="14px" />
+          <Skeleton style={{ width: '68%', height: 14 }} />
+          <Skeleton style={{ width: '46%', height: 14 }} />
         </div>
         <Skeleton className="chat-skeleton-avatar" />
       </div>
       <div className="chat-skeleton-row assistant compact">
         <Skeleton className="chat-skeleton-avatar" />
         <div>
-          <Skeleton width="88%" height="14px" />
-          <Skeleton width="62%" height="14px" />
+          <Skeleton style={{ width: '88%', height: 14 }} />
+          <Skeleton style={{ width: '62%', height: 14 }} />
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ import { Avatar, Button, Select, TextArea, TextField } from '@radix-ui/themes'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ConfirmActionDialog } from '../../components/common/ConfirmActionDialog'
 import { PageHeader } from '../../components/common/PageHeader'
+import { PageSuccessMoment, usePageSuccessMoment } from '../../components/common/PageSuccessMoment'
 import { InlineError, ListSkeleton } from '../../components/common/States'
 import { PhoneBindingDialog } from '../../components/settings/PhoneBindingDialog'
 import {
@@ -94,6 +95,7 @@ export function ProfilePage() {
   const queryClient = useQueryClient()
   const { user, syncUser } = useAuth()
   const { showToast } = useToast()
+  const { moment, showSuccessMoment, dismissSuccessMoment } = usePageSuccessMoment()
   const avatarInput = useRef<HTMLInputElement>(null)
   const successTimer = useRef<number | null>(null)
   const [error, setError] = useState('')
@@ -125,10 +127,7 @@ export function ProfilePage() {
       setPendingMain(null)
       setError('')
       markSaveSucceeded('main')
-      showToast({
-        title: '基本资料修改成功',
-        description: '用户名和姓名已同步更新',
-      })
+      showSuccessMoment('基本资料已更新', '用户名和姓名已经同步到当前账号')
       queryClient.invalidateQueries({ queryKey: ['current-user'] })
     },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : '基本资料保存失败'),
@@ -144,10 +143,7 @@ export function ProfilePage() {
       setPendingExtra(null)
       setError('')
       markSaveSucceeded('extra')
-      showToast({
-        title: '扩展资料修改成功',
-        description: '个人信息已安全保存',
-      })
+      showSuccessMoment('扩展资料已更新', '新的个人信息已经保存并立即生效')
       queryClient.invalidateQueries({ queryKey: ['current-user'] })
       queryClient.invalidateQueries({ queryKey: ['home', 'weather'] })
     },
@@ -167,7 +163,7 @@ export function ProfilePage() {
         profile: current?.profile ?? null,
       }))
       setError('')
-      showToast({ title: '头像修改成功', description: '新头像已经生效' })
+      showSuccessMoment('头像已更新', '新的头像已经在当前账号中生效')
       queryClient.invalidateQueries({ queryKey: ['current-user'] })
     },
     onError: (reason) => setError(reason instanceof ApiError ? reason.message : '头像上传失败'),
@@ -268,6 +264,7 @@ export function ProfilePage() {
       profile: current?.profile ?? null,
     }))
     setError('')
+    showSuccessMoment('手机号绑定成功', '现在可以使用手机号密码或短信验证码登录')
   }
 
   return (
@@ -451,6 +448,10 @@ export function ProfilePage() {
         open={phoneBindingOpen}
         onOpenChange={setPhoneBindingOpen}
         onBound={handlePhoneBound}
+      />
+      <PageSuccessMoment
+        moment={moment}
+        onDismiss={dismissSuccessMoment}
       />
     </div>
   )
